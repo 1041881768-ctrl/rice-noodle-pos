@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="肠粉叫号">
+<title>肠粉叫号系统</title>
+<style>
+:root {
+  --bg: #F8F7F4; --card: #FFFFFF; --border: #E5E3DF;
+  --primary: #2563EB; --primary-bg: #EFF4FF;
+  --danger: #DC2626; --danger-bg: #FEF2F2;
+  --success: #16A34A; --success-bg: #F0FDF4;
+  --text: #1F2937; --text2: #6B7280; --text3: #9CA3AF;
+  --radius: 12px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; background: var(--bg); color: var(--text); min-height: 100%; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+button { border: none; cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent; background: none; }
+button:active:not(:disabled) { transform: scale(0.96); }
+.hidden { display: none !important; }
+
+/* ===== Top status bar ===== */
+#status-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 101;
+  display: flex; align-items: center; gap: 8px; padding: 4px 14px;
+  font-size: 11px; background: var(--card); border-bottom: 1px solid var(--border);
+}
+.status-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.status-dot.online { background: var(--success); }
+.status-dot.offline { background: var(--text3); }
+.status-dot.printer { background: var(--primary); }
+.status-text { color: var(--text2); }
+
+/* ===== Bottom Nav ===== */
+#nav-bar {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  display: flex; background: var(--card); border-top: 1px solid var(--border);
+  padding-bottom: var(--safe-bottom); z-index: 100;
+}
+.nav-btn {
+  flex: 1; padding: 8px 4px 6px; text-align: center; font-size: 11px; color: var(--text3);
+}
+.nav-btn .nav-icon { font-size: 20px; display: block; margin-bottom: 2px; }
+.nav-btn.active { color: var(--primary); }
+#waiter-view, #kitchen-view, #call-view { display: none; margin-top: 28px; }
+#waiter-view.active, #kitchen-view.active, #call-view.active { display: block; }
+
+/* ===== Waiter View ===== */
+#waiter-view { max-width: 460px; margin: 0 auto; padding: 8px 14px 96px; min-height: 100vh; }
+.wv-top { display: flex; align-items: center; justify-content: space-between; padding: 4px 0 10px; }
+.wv-title { font-size: 15px; color: var(--text2); }
+.wv-right { display: flex; align-items: center; gap: 10px; }
+.wv-num { font-size: 22px; font-weight: 700; }
+.btn-print-setup { font-size: 12px; padding: 4px 10px; border: 1px solid var(--primary); border-radius: 10px; color: var(--primary); white-space: nowrap; }
+
+.step-label { font-size: 12px; font-weight: 600; color: var(--text2); margin: 12px 0 6px; }
+.step-label.small { margin-top: 8px; }
+
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+.chip { padding: 14px 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 16px; text-align: center; user-select: none; }
+.chip.sel { border-color: var(--primary); background: var(--primary-bg); color: var(--primary); }
+.chip.category { font-size: 18px; font-weight: 600; padding: 20px 0; }
+
+.qty-row { display: flex; align-items: center; gap: 16px; justify-content: center; margin: 8px 0; }
+.qty-btn { width: 48px; height: 48px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 24px; color: var(--text); }
+.qty-val { font-size: 28px; font-weight: 700; min-width: 48px; text-align: center; }
+
+.note-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.note-chip { padding: 8px 14px; border: 1px solid var(--border); border-radius: 20px; background: var(--card); font-size: 14px; }
+.note-chip.sel { border-color: var(--primary); background: var(--primary-bg); color: var(--primary); }
+
+.btn-add { display: block; width: 100%; padding: 14px; margin-top: 12px; background: var(--primary); color: white; border-radius: var(--radius); font-size: 17px; font-weight: 600; }
+.btn-add:disabled { background: var(--text3); }
+
+.preview-box { margin-top: 8px; padding: 10px 14px; background: var(--primary-bg); border-radius: var(--radius); font-size: 14px; color: var(--primary); min-height: 42px; }
+
+.cart-section { margin-top: 16px; }
+.cart-header { font-size: 13px; font-weight: 600; color: var(--text2); padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.cart-items { display: flex; flex-direction: column; gap: 6px; }
+.cart-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); font-size: 15px; }
+.cart-item-name { flex: 1; }
+.btn-del { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border); background: var(--card); font-size: 14px; color: var(--text3); display: flex; align-items: center; justify-content: center; }
+
+.btn-submit { display: block; width: 100%; padding: 16px; margin-top: 12px; background: var(--danger); color: white; border-radius: var(--radius); font-size: 18px; font-weight: 700; }
+.btn-submit:disabled { background: var(--text3); }
+
+.ticket-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 200; }
+.ticket-card { background: white; border-radius: 20px; padding: 32px 28px; text-align: center; max-width: 320px; width: 90%; animation: popIn 0.2s ease-out; }
+@keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.ticket-num { font-size: 64px; font-weight: 800; line-height: 1; color: var(--primary); }
+.ticket-label { font-size: 14px; color: var(--text2); margin: 6px 0 16px; }
+.ticket-items { font-size: 14px; color: var(--text); margin-bottom: 8px; line-height: 1.6; }
+.ticket-queue { font-size: 13px; color: var(--text2); margin: 4px 0 8px; padding: 6px 12px; background: #FFF7ED; border-radius: 8px; display: inline-block; }
+.ticket-hint { font-size: 11px; color: var(--text3); margin-top: 6px; }
+.btn-close { margin-top: 16px; padding: 10px 40px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); font-size: 15px; }
+
+/* ===== Edit Modal ===== */
+.edit-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg); z-index: 250; overflow-y: auto; }
+.edit-header { position: sticky; top: 0; background: var(--bg); padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; z-index: 2; }
+.edit-header h3 { font-size: 18px; }
+.btn-edit-close { font-size: 22px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: var(--card); }
+.edit-section { padding: 12px 16px; }
+.edit-section-title { font-size: 13px; font-weight: 600; color: var(--text2); padding-bottom: 8px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.edit-items { display: flex; flex-direction: column; gap: 6px; }
+.edit-item-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); font-size: 16px; }
+.edit-item-row .eir-name { flex: 1; }
+.edit-item-row .btn-del { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border); background: var(--card); font-size: 14px; color: var(--danger); display: flex; align-items: center; justify-content: center; }
+.edit-empty { color: var(--text3); font-size: 14px; padding: 12px 0; text-align: center; }
+.edit-add-title { font-size: 14px; font-weight: 600; color: var(--primary); margin: 16px 0 8px; }
+.edit-mini-menu { padding: 0; }
+.edit-mini-menu .btn-row { gap: 6px; }
+.edit-mini-menu .chip { padding: 10px 0; font-size: 14px; }
+.edit-mini-menu .chip.category { font-size: 16px; padding: 14px 0; }
+.edit-mini-menu .qty-btn { width: 40px; height: 40px; font-size: 20px; }
+.edit-mini-menu .qty-val { font-size: 22px; min-width: 36px; }
+.edit-mini-menu .note-chip { padding: 6px 12px; font-size: 13px; }
+.edit-mini-menu .btn-add { padding: 12px; font-size: 15px; margin-top: 8px; }
+.edit-actions { position: sticky; bottom: 0; background: var(--bg); padding: 12px 16px calc(12px + var(--safe-bottom)); border-top: 1px solid var(--border); display: flex; gap: 10px; }
+.btn-save-edit { flex: 1; padding: 14px; background: var(--primary); color: white; border-radius: var(--radius); font-size: 17px; font-weight: 600; }
+.btn-cancel-edit { flex: 1; padding: 14px; background: var(--card); color: var(--text2); border: 1px solid var(--border); border-radius: var(--radius); font-size: 17px; }
+
+/* ===== Kitchen View ===== */
+#kitchen-view { min-height: 100vh; padding: 12px 16px 90px; }
+.kv-header { display: flex; align-items: center; justify-content: space-between; padding: 4px 0 12px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+.kv-title { font-size: 18px; font-weight: 600; }
+.kv-stats { font-size: 13px; color: var(--text2); }
+.kv-stats .num-wait { color: var(--danger); font-weight: 700; font-size: 16px; }
+.kv-body { display: grid; grid-template-columns: 1fr 280px; gap: 16px; align-items: start; }
+.kv-pending { display: flex; flex-direction: column; gap: 8px; }
+.kv-done-title { font-size: 13px; color: var(--text2); padding: 6px 0 8px; border-bottom: 1px solid var(--border); margin-bottom: 8px; position: sticky; top: 0; background: var(--bg); z-index: 1; }
+
+.order-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; }
+.order-card.current { border-color: var(--primary); border-width: 2px; background: var(--primary-bg); padding: 13px 17px; }
+.oc-header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.oc-num { font-size: 32px; font-weight: 700; line-height: 1; }
+.oc-time { font-size: 13px; color: var(--text2); }
+.oc-time.urgent { color: var(--danger); font-weight: 700; }
+.oc-items { font-size: 16px; color: var(--text); display: flex; flex-direction: column; gap: 3px; }
+.oc-item { display: flex; gap: 8px; align-items: baseline; }
+.oc-item-qty { color: var(--primary); font-weight: 700; min-width: 42px; font-size: 22px; }
+.oc-item-name { font-size: 22px; font-weight: 600; }
+.oc-notes { color: var(--danger); font-size: 16px; margin-top: 2px; margin-left: 50px; font-weight: 600; }
+.oc-item-header { display: flex; align-items: baseline; gap: 12px; }
+.btn-done { display: inline-block; margin-top: 10px; padding: 12px 32px; background: var(--primary); color: white; border-radius: 8px; font-size: 17px; font-weight: 600; }
+.btn-cancel { display: inline-block; margin-top: 10px; margin-left: 8px; padding: 10px 24px; background: #fff; color: var(--danger); border: 1px solid var(--danger); border-radius: 8px; font-size: 15px; font-weight: 600; }
+.oc-header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.oc-num { font-size: 48px; font-weight: 700; line-height: 1; }
+.oc-time { font-size: 16px; color: var(--text2); }
+.oc-time.urgent { color: var(--danger); font-weight: 700; }
+.oc-body { }
+.kv-tools { position: fixed; bottom: 70px; right: 16px; display: flex; gap: 8px; z-index: 5; }
+.btn-tool { padding: 10px 18px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; font-size: 14px; color: var(--text2); }
+.done-list { display: flex; flex-direction: column; gap: 4px; }
+.done-item { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; opacity: 0.7; font-size: 13px; }
+.done-item .d-num { font-weight: 700; margin-right: 8px; }
+
+/* ===== Call View ===== */
+#call-view { min-height: 100vh; background: #1a1a2e; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px 100px !important; margin-top: 28px !important; }
+.cv-hint { font-size: 24px; color: rgba(255,255,255,0.5); margin-bottom: 16px; }
+.cv-big { font-size: 100px; font-weight: 900; color: #fbbf24; line-height: 1; text-shadow: 0 0 30px rgba(251,191,36,0.3); }
+.cv-dishes { font-size: 24px; color: rgba(255,255,255,0.9); margin-top: 24px; text-align: center; max-width: 85%; line-height: 1.8; }
+.cv-dish-item { padding: 4px 0; }
+.cv-empty { font-size: 20px; color: rgba(255,255,255,0.3); margin-top: 24px; }
+.cv-recent { display: flex; gap: 12px; margin-top: 40px; flex-wrap: wrap; justify-content: center; max-width: 90%; }
+.cv-recent-item { padding: 10px 20px; border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; font-size: 18px; color: rgba(255,255,255,0.7); cursor: pointer; }
+.cv-recent-item:hover { border-color: rgba(255,255,255,0.5); }
+.cv-recent-item.cur { border-color: #fbbf24; color: #fbbf24; font-weight: 700; }
+
+@media (max-width: 1000px) {
+  .kv-body { grid-template-columns: 1fr; }
+  .kv-done-col { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== STATUS BAR ===== -->
+<div id="status-bar">
+  <span class="status-dot" id="status-dot-ws"></span>
+  <span class="status-text" id="status-text-ws">离线</span>
+  <span style="margin-left:auto;"></span>
+  <span class="status-dot printer" id="status-dot-printer" style="display:none;"></span>
+  <span class="status-text" id="status-text-printer" style="display:none;"></span>
+</div>
+
+<!-- ===== BOTTOM NAV ===== -->
+<nav id="nav-bar">
+  <button class="nav-btn active" data-mode="waiter"><span class="nav-icon">📝</span>录单</button>
+  <button class="nav-btn" data-mode="kitchen"><span class="nav-icon">👨‍🍳</span>后厨</button>
+  <button class="nav-btn" data-mode="call"><span class="nav-icon">📢</span>叫号</button>
+</nav>
+
+<!-- ===== WAITER VIEW ===== -->
+<div id="waiter-view" class="active">
+  <div class="wv-top">
+    <span class="wv-title">肠粉录单</span>
+    <div class="wv-right">
+      <button class="btn-print-setup hidden" id="btn-print-setup" onclick="connectPrinter()">🖨️ 连打印机</button>
+      <span class="wv-num" id="wv-next-num">001</span>
+    </div>
+  </div>
+
+  <div class="step-label">1. 选品类</div>
+  <div class="btn-grid" id="cat-btns"></div>
+
+  <div class="step-label" id="step2-label" style="display:none;">2. 选加料（可多选）</div>
+  <div id="fillings-area" style="display:none;">
+    <div class="btn-row" id="fill-btns"></div>
+  </div>
+  <div id="wonton-option" style="display:none;">
+    <div class="btn-row">
+      <div class="chip" id="chip-wonton" data-on="false">加云吞</div>
+    </div>
+  </div>
+
+  <div id="step3" style="display:none;">
+    <div class="step-label small">数量</div>
+    <div class="qty-row">
+      <button class="qty-btn" onclick="changeQty(-1)">−</button>
+      <span class="qty-val" id="qty-val">1</span>
+      <button class="qty-btn" onclick="changeQty(1)">+</button>
+    </div>
+    <div class="step-label small">备注（可选）</div>
+    <div class="note-row" id="note-btns"></div>
+    <div class="preview-box" id="preview">请先选品类</div>
+    <button class="btn-add" id="btn-add" onclick="addToCart()">加入清单</button>
+  </div>
+
+  <div class="cart-section" id="cart-section">
+    <div class="cart-header">
+      <span>清单</span>
+      <span id="cart-count" style="color:var(--text3);">空</span>
+    </div>
+    <div class="cart-items" id="cart-items"></div>
+    <button class="btn-submit" id="btn-submit" disabled onclick="submitOrder()">🖨️ 出单并打印</button>
+  </div>
+</div>
+
+<!-- ===== KITCHEN VIEW ===== -->
+<div id="kitchen-view">
+  <div class="kv-header">
+    <div class="kv-title">后厨看板</div>
+    <div class="kv-stats">
+      排队 <span class="num-wait" id="kv-wait">0</span> 单 &nbsp;|&nbsp; 已完成 <span id="kv-done-count">0</span> 单
+    </div>
+  </div>
+  <div class="kv-body">
+    <div class="kv-pending" id="kv-pending"></div>
+    <div class="kv-done-col">
+      <div class="kv-done">
+        <div class="kv-done-title">已完成（最近15条）</div>
+        <div class="done-list" id="kv-done"></div>
+      </div>
+    </div>
+  </div>
+  <div class="kv-tools">
+    <button class="btn-tool" onclick="reAnnounce()">重复叫号</button>
+    <button class="btn-tool" onclick="clearDone()">清除已完成</button>
+  </div>
+</div>
+
+<!-- ===== CALL VIEW ===== -->
+<div id="call-view">
+  <div class="cv-hint">请取餐</div>
+  <div class="cv-big" id="cv-num">—</div>
+  <div class="cv-dishes" id="cv-dishes"></div>
+  <div class="cv-recent" id="cv-recent"></div>
+</div>
+
+<!-- ===== EDIT MODAL ===== -->
+<div class="edit-overlay hidden" id="edit-modal">
+  <div class="edit-header">
+    <h3 id="edit-title">改单</h3>
+    <button class="btn-edit-close" onclick="closeEditModal()">✕</button>
+  </div>
+  <div class="edit-section">
+    <div class="edit-section-title">当前菜色</div>
+    <div class="edit-items" id="edit-items"></div>
+    <div class="edit-add-title">＋ 加菜色</div>
+    <div class="edit-mini-menu">
+      <div class="btn-grid" id="edit-cat-btns"></div>
+      <div id="edit-fill-section" style="display:none;">
+        <div class="step-label small">选加料（可多选）</div>
+        <div class="btn-row" id="edit-fill-btns"></div>
+      </div>
+      <div id="edit-wonton-section" style="display:none;">
+        <div class="step-label small">选项</div>
+        <div class="btn-row">
+          <div class="chip" id="edit-chip-wonton" data-on="false">加云吞</div>
+        </div>
+      </div>
+      <div class="qty-row">
+        <button class="qty-btn" onclick="editChangeQty(-1)">−</button>
+        <span class="qty-val" id="edit-qty-val">1</span>
+        <button class="qty-btn" onclick="editChangeQty(1)">+</button>
+      </div>
+      <div class="step-label small">备注（可选）</div>
+      <div class="note-row" id="edit-note-btns"></div>
+      <button class="btn-add" onclick="editAddToCart()">加入</button>
+    </div>
+  </div>
+  <div class="edit-actions">
+    <button class="btn-cancel-edit" onclick="closeEditModal()">取消</button>
+    <button class="btn-save-edit" onclick="saveEdit()">保存修改</button>
+  </div>
+</div>
+
+<!-- ===== TICKET MODAL ===== -->
+<div class="ticket-overlay hidden" id="ticket-modal" onclick="closeTicket()">
+  <div class="ticket-card" onclick="event.stopPropagation()">
+    <div class="ticket-num" id="ticket-num"></div>
+    <div class="ticket-label">您的取餐号</div>
+    <div class="ticket-items" id="ticket-items"></div>
+    <div class="ticket-queue" id="ticket-queue"></div>
+    <div class="ticket-hint">给客人看一眼即可</div>
+    <button class="btn-close" onclick="closeTicket()">关闭</button>
+  </div>
+</div>
+
+<script>
+// ==================== MENU ====================
+const MENU = {
+  categories: [
+    { id: 'rice_roll',  name: '肠粉',   hasFillings: true },
+    { id: 'congee',     name: '粥',     hasFillings: true },
+    { id: 'plain_roll', name: '斋肠',   hasFillings: false },
+    { id: 'wonton',     name: '云吞面', hasFillings: false, hasWontonOption: true }
+  ],
+  fillings: ['瘦肉', '猪肝', '叉烧', '鸡蛋', '鱼片', '猪腰', '牛肉'],
+  notes: ['打包', '不要葱', '多酱']
+};
+
+// ==================== STORAGE (localStorage fallback) ====================
+const LS_ORDERS = 'rn_orders';
+const LS_NEXT_NUM = 'rn_next_num';
+
+function loadOrdersLS() {
+  try { return JSON.parse(localStorage.getItem(LS_ORDERS) || '[]'); }
+  catch(e) { return []; }
+}
+function saveOrdersLS(orders) {
+  localStorage.setItem(LS_ORDERS, JSON.stringify(orders));
+}
+function loadNextNumLS() {
+  return Math.max(1, parseInt(localStorage.getItem(LS_NEXT_NUM) || '1', 10));
+}
+function saveNextNumLS(n) {
+  localStorage.setItem(LS_NEXT_NUM, String(n));
+}
+
+// ==================== STATE ====================
+let orders = [];
+let nextNum = 1;
+let currentItem = { category: null, fillings: [], qty: 1, notes: [], addWonton: false };
+let cart = [];
+let currentMode = 'waiter';
+let lastDoneIds = [];
+let serverMode = false;   // true when WebSocket connected to server
+let printerDevice = null;
+let printerChar = null;   // BluetoothRemoteGATTCharacteristic
+
+// Edit order state
+let editOrderId = null;
+let editCart = [];
+let editCurrentItem = { category: null, fillings: [], qty: 1, notes: [], addWonton: false };
+
+// Initialize from localStorage
+orders = loadOrdersLS();
+nextNum = loadNextNumLS();
+lastDoneIds = orders.filter(o => o.status === 'done').map(o => o.id);
+
+// ==================== WEBSOCKET ====================
+let ws = null;
+let wsReconnectTimer = null;
+
+function connectWS() {
+  if (ws && ws.readyState <= 1) return; // already connected or connecting
+  
+  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const wsUrl = protocol + '//' + location.host + '/ws';
+  
+  try {
+    ws = new WebSocket(wsUrl);
+  } catch(e) {
+    setWSStatus(false);
+    scheduleReconnect();
+    return;
+  }
+
+  ws.onopen = () => {
+    setWSStatus(true);
+    serverMode = true;
+    if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
+  };
+
+  ws.onmessage = (e) => {
+    try {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'orders') {
+        orders = msg.data;
+        // Sync localStorage as backup
+        saveOrdersLS(orders);
+        const maxNum = orders.reduce((max, o) => Math.max(max, parseInt(o.number) || 0), 0);
+        nextNum = maxNum + 1;
+        saveNextNumLS(nextNum);
+        lastDoneIds = orders.filter(o => o.status === 'done').map(o => o.id);
+        renderCurrentMode();
+      }
+    } catch(err) {}
+  };
+
+  ws.onclose = () => {
+    setWSStatus(false);
+    serverMode = false;
+    scheduleReconnect();
+  };
+
+  ws.onerror = () => {}; // onclose will handle it
+}
+
+function scheduleReconnect() {
+  if (wsReconnectTimer) return;
+  wsReconnectTimer = setTimeout(() => {
+    wsReconnectTimer = null;
+    connectWS();
+  }, 3000);
+}
+
+function setWSStatus(on) {
+  const dot = document.getElementById('status-dot-ws');
+  const text = document.getElementById('status-text-ws');
+  dot.className = 'status-dot ' + (on ? 'online' : 'offline');
+  text.textContent = on ? '云端同步中' : '离线模式';
+}
+
+// ==================== BC (cross-tab, same-device fallback) ====================
+let bc;
+try { bc = new BroadcastChannel('rice-noodle-pos'); } catch(e) {}
+if (bc) {
+  bc.onmessage = (e) => {
+    if (e.data === 'reload' && !serverMode) {
+      reloadFromLS();
+    }
+  };
+}
+
+function broadcastChange() {
+  if (bc && !serverMode) bc.postMessage('reload');
+}
+
+function reloadFromLS() {
+  orders = loadOrdersLS();
+  nextNum = loadNextNumLS();
+  lastDoneIds = orders.filter(o => o.status === 'done').map(o => o.id);
+  renderCurrentMode();
+}
+
+// ==================== BLUETOOTH PRINTER ====================
+const PRINTER_NAME = 'printer_device';
+
+function showPrinterSetup() {
+  document.getElementById('btn-print-setup').classList.remove('hidden');
+}
+
+async function connectPrinter() {
+  if (!('bluetooth' in navigator)) {
+    alert('此浏览器不支持蓝牙，请用 Chrome/Edge 安卓版。');
+    return;
+  }
+  try {
+    const device = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb']
+    });
+    printerDevice = device;
+    device.addEventListener('gattserverdisconnected', () => {
+      printerDevice = null;
+      printerChar = null;
+      updatePrinterStatus();
+    });
+
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService('000018f0-0000-1000-8000-00805f9b34fb');
+    printerChar = await service.getCharacteristic('00002af1-0000-1000-8000-00805f9b34fb');
+
+    updatePrinterStatus();
+  } catch(e) {
+    if (e.name !== 'NotFoundError') console.error(e);
+  }
+}
+
+function updatePrinterStatus() {
+  const dot = document.getElementById('status-dot-printer');
+  const text = document.getElementById('status-text-printer');
+  const setupBtn = document.getElementById('btn-print-setup');
+  if (printerChar) {
+    dot.style.display = 'inline-block';
+    text.style.display = 'inline';
+    text.textContent = '打印机就绪';
+    if (setupBtn) setupBtn.textContent = '🖨️ 打印机 ✓';
+  } else {
+    dot.style.display = 'none';
+    text.style.display = 'none';
+    if (setupBtn) { setupBtn.style.display = 'block'; setupBtn.textContent = '🖨️ 连打印机'; }
+  }
+}
+
+async function printTicket(number, items, queueCount, estMin) {
+  if (!printerChar) return;
+  const lines = buildPrintLines(number, items, queueCount, estMin);
+  await sendPrintData(lines);
+}
+
+function buildPrintLines(number, items, queueCount, estMin) {
+  const lines = [];
+  lines.push('\x1B\x40');
+  lines.push('\x1B\x61\x01');
+  lines.push('\x1B\x21\x10');
+  lines.push('肠粉店\n');
+  lines.push('\x1B\x21\x00');
+  lines.push('取餐号\n');
+  lines.push('\x1B\x21\x30');
+  lines.push(number + '\n');
+  lines.push('\x1B\x21\x00');
+  lines.push('\x1B\x61\x00');
+  lines.push('────────────────\n');
+  for (const it of items) {
+    lines.push(it.qty + 'x ' + it.name + '\n');
+    if (it.notes && it.notes.length) {
+      lines.push('  [' + it.notes.join(',') + ']\n');
+    }
+  }
+  lines.push('────────────────\n');
+  if (queueCount >= 0) {
+    const msg = queueCount > 0 ? '前面' + queueCount + '单 · 约' + estMin + '分钟' : '马上开始做';
+    lines.push('\x1B\x61\x01');
+    lines.push(msg + '\n');
+  }
+  lines.push('\x1B\x61\x01');
+  lines.push((new Date()).toLocaleTimeString('zh-CN', { hour:'2-digit', minute:'2-digit' }) + '\n');
+  lines.push('\n\n\n');
+  lines.push('\x1D\x56\x41\x00');
+  return lines.join('');
+}
+
+async function sendPrintData(data) {
+  if (!printerChar) return;
+  const encoder = new TextEncoder();
+  const bytes = encoder.encode(data);
+  const CHUNK = 200; // BLE safe chunk size
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    const chunk = bytes.slice(i, i + CHUNK);
+    await printerChar.writeValueWithoutResponse(chunk);
+  }
+}
+
+// ==================== ITEM NAME HELPERS ====================
+function itemName(item) {
+  const catName = item.categoryName || (item.category ? item.category.name : '');
+  const hasF = item.category
+    ? !!item.category.hasFillings
+    : (item.categoryId === 'rice_roll' || item.categoryId === 'congee');
+  let name = catName || '';
+  if (hasF && item.fillings && item.fillings.length) {
+    name += '(' + item.fillings.join('+') + ')';
+  }
+  if (item.addWonton) name += ' 加云吞';
+  return name;
+}
+function itemNotesText(item) {
+  return (item.notes && item.notes.length) ? ' [' + item.notes.join(',') + ']' : '';
+}
+function itemNotesHtml(item) {
+  return (item.notes && item.notes.length) ? '<span class="oc-notes">[' + item.notes.join(',') + ']</span>' : '';
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+// ==================== MODE SWITCHING ====================
+function detectInitialMode() {
+  const params = new URLSearchParams(location.search);
+  if (params.has('call')) return 'call';
+  if (params.has('kitchen')) return 'kitchen';
+  if (params.has('waiter')) return 'waiter';
+  return 'waiter';
+}
+
+function switchMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('#nav-bar .nav-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.mode === mode);
+  });
+  document.getElementById('waiter-view').classList.toggle('active', mode === 'waiter');
+  document.getElementById('kitchen-view').classList.toggle('active', mode === 'kitchen');
+  document.getElementById('call-view').classList.toggle('active', mode === 'call');
+  renderCurrentMode();
+}
+
+function renderCurrentMode() {
+  if (currentMode === 'waiter') {
+    document.getElementById('wv-next-num').textContent = String(nextNum).padStart(3, '0');
+  } else if (currentMode === 'kitchen') {
+    renderKitchen();
+  } else if (currentMode === 'call') {
+    renderCall();
+  }
+}
+
+// ==================== WAITER LOGIC ====================
+function selectCategory(catId) {
+  const cat = MENU.categories.find(c => c.id === catId);
+  if (!cat) return;
+  currentItem.category = cat;
+  currentItem.fillings = [];
+  currentItem.addWonton = false;
+
+  document.querySelectorAll('#cat-btns .chip').forEach(c => c.classList.remove('sel'));
+  const chip = document.getElementById('chip-' + cat.id);
+  if (chip) chip.classList.add('sel');
+
+  const step2 = document.getElementById('step2-label');
+  const fillArea = document.getElementById('fillings-area');
+  const wontonOption = document.getElementById('wonton-option');
+
+  if (cat.hasFillings) {
+    step2.style.display = 'block'; step2.textContent = '2. 选加料（可多选）';
+    fillArea.style.display = 'block'; wontonOption.style.display = 'none';
+    document.querySelectorAll('#fill-btns .chip').forEach(c => c.classList.remove('sel'));
+  } else if (cat.hasWontonOption) {
+    step2.style.display = 'block'; step2.textContent = '2. 选项';
+    fillArea.style.display = 'none'; wontonOption.style.display = 'block';
+    const wc = document.getElementById('chip-wonton');
+    wc.classList.remove('sel'); wc.dataset.on = 'false';
+  } else {
+    step2.style.display = 'none'; fillArea.style.display = 'none'; wontonOption.style.display = 'none';
+  }
+
+  currentItem.qty = 1; currentItem.notes = [];
+  document.getElementById('qty-val').textContent = '1';
+  document.querySelectorAll('#note-btns .note-chip').forEach(c => c.classList.remove('sel'));
+  document.getElementById('step3').style.display = 'block';
+  updatePreview();
+}
+
+function toggleFilling(f) {
+  const idx = currentItem.fillings.indexOf(f);
+  if (idx > -1) currentItem.fillings.splice(idx, 1);
+  else currentItem.fillings.push(f);
+  document.querySelectorAll('#fill-btns .chip').forEach(c => {
+    c.classList.toggle('sel', currentItem.fillings.includes(c.dataset.filling));
+  });
+  updatePreview();
+}
+
+function toggleWonton() {
+  currentItem.addWonton = !currentItem.addWonton;
+  const wc = document.getElementById('chip-wonton');
+  wc.classList.toggle('sel', currentItem.addWonton);
+  wc.dataset.on = currentItem.addWonton ? 'true' : 'false';
+  updatePreview();
+}
+
+function changeQty(d) {
+  currentItem.qty = Math.max(1, currentItem.qty + d);
+  document.getElementById('qty-val').textContent = currentItem.qty;
+  updatePreview();
+}
+
+function toggleNote(n) {
+  const idx = currentItem.notes.indexOf(n);
+  if (idx > -1) currentItem.notes.splice(idx, 1);
+  else currentItem.notes.push(n);
+  document.querySelectorAll('#note-btns .note-chip').forEach(c => {
+    c.classList.toggle('sel', currentItem.notes.includes(c.dataset.note));
+  });
+  updatePreview();
+}
+
+function updatePreview() {
+  const p = document.getElementById('preview');
+  if (!p) return;
+  if (!currentItem.category) { p.textContent = '请先选品类'; return; }
+  p.textContent = currentItem.qty + 'x ' + itemName(currentItem) + itemNotesText(currentItem);
+}
+
+function addToCart() {
+  if (!currentItem.category) return;
+  cart.push({
+    categoryId: currentItem.category.id,
+    categoryName: currentItem.category.name,
+    fillings: currentItem.fillings.slice(),
+    addWonton: currentItem.addWonton,
+    qty: currentItem.qty,
+    notes: currentItem.notes.slice()
+  });
+  renderCart();
+  resetForm();
+}
+
+function resetForm() {
+  currentItem = { category: null, fillings: [], qty: 1, notes: [], addWonton: false };
+  document.querySelectorAll('#cat-btns .chip').forEach(c => c.classList.remove('sel'));
+  document.querySelectorAll('#fill-btns .chip').forEach(c => c.classList.remove('sel'));
+  document.querySelectorAll('#note-btns .note-chip').forEach(c => c.classList.remove('sel'));
+  const wc = document.getElementById('chip-wonton');
+  if (wc) { wc.classList.remove('sel'); wc.dataset.on = 'false'; }
+  document.getElementById('step2-label').style.display = 'none';
+  document.getElementById('fillings-area').style.display = 'none';
+  document.getElementById('wonton-option').style.display = 'none';
+  document.getElementById('step3').style.display = 'none';
+  document.getElementById('qty-val').textContent = '1';
+  document.getElementById('preview').textContent = '请先选品类';
+}
+
+function removeFromCart(idx) {
+  cart.splice(idx, 1);
+  renderCart();
+}
+
+function renderCart() {
+  const container = document.getElementById('cart-items');
+  const count = document.getElementById('cart-count');
+  const btn = document.getElementById('btn-submit');
+  if (!container) return;
+  if (cart.length === 0) {
+    container.innerHTML = '<div style="color:var(--text3);font-size:14px;padding:8px 0;">（空）</div>';
+    count.textContent = '空'; btn.disabled = true;
+  } else {
+    count.textContent = cart.length + '项'; btn.disabled = false;
+    container.innerHTML = cart.map((item, i) => {
+      const name = item.qty + 'x ' + itemName(item) + itemNotesText(item);
+      return '<div class="cart-item"><span class="cart-item-name">' + escapeHtml(name) + '</span>' +
+        '<button class="btn-del" onclick="removeFromCart(' + i + ')" aria-label="删除">✕</button></div>';
+    }).join('');
+  }
+}
+
+async function submitOrder() {
+  if (cart.length === 0) return;
+  const btn = document.getElementById('btn-submit');
+  if (btn.disabled) return;
+  btn.disabled = true;
+
+  const items = cart.slice();
+  const snapshot = items.map(it => ({ qty: it.qty, name: itemName(it), notes: it.notes.slice() }));
+
+  // Queue estimate: count waiting orders before this one
+  const peopleAhead = orders.filter(o => o.status === 'waiting').length;
+  const estWait = peopleAhead * 3 + 3; // ~3 min per existing order + 3 min for this one
+  let number;
+
+  if (serverMode) {
+    // Use server API
+    try {
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items })
+      });
+      const order = await res.json();
+      number = order.number;
+      // Save to localStorage backup
+      orders.push(order);
+      saveOrdersLS(orders);
+      saveNextNumLS(nextNum);
+    } catch(e) {
+      alert('提交失败，请检查网络');
+      btn.disabled = false;
+      return;
+    }
+  } else {
+    // Offline: local only
+    number = String(nextNum++).padStart(3, '0');
+    const order = {
+      id: Date.now().toString() + '-' + Math.random().toString(36).slice(2, 6),
+      number,
+      items,
+      status: 'waiting',
+      createdAt: Date.now()
+    };
+    orders.push(order);
+    saveOrdersLS(orders);
+    saveNextNumLS(nextNum);
+    broadcastChange();
+    renderCurrentMode();
+  }
+
+  // Print ticket if printer connected
+  printTicket(number, snapshot, peopleAhead, estWait);
+
+  // Show ticket
+  document.getElementById('ticket-num').textContent = number;
+  document.getElementById('ticket-items').textContent = snapshot.map(s =>
+    s.qty + 'x ' + s.name + (s.notes.length ? ' [' + s.notes.join(',') + ']' : '')
+  ).join(' · ');
+  const queueEl = document.getElementById('ticket-queue');
+  if (peopleAhead > 0) {
+    queueEl.textContent = '前面还有 ' + peopleAhead + ' 单排队 · 预计约 ' + estWait + ' 分钟';
+    queueEl.style.display = 'inline-block';
+  } else {
+    queueEl.textContent = '当前无排队 · 马上开始做';
+    queueEl.style.display = 'inline-block';
+  }
+  document.getElementById('ticket-modal').classList.remove('hidden');
+  document.getElementById('wv-next-num').textContent = String(nextNum).padStart(3, '0');
+
+  cart = [];
+  renderCart();
+  resetForm();
+  btn.disabled = false;
+}
+
+function closeTicket() {
+  document.getElementById('ticket-modal').classList.add('hidden');
+}
+
+// ==================== KITCHEN LOGIC ====================
+function formatAge(createdAt) {
+  const diff = Math.max(0, Date.now() - createdAt);
+  const secs = Math.floor(diff / 1000);
+  if (secs < 60) return secs + '秒前';
+  const mins = Math.floor(secs / 60);
+  if (mins < 60) return mins + '分钟前';
+  const hrs = Math.floor(mins / 60);
+  return hrs + '小时' + (mins % 60) + '分前';
+}
+
+// ==================== EDIT ORDER ====================
+let editPrevMode = null; // mode to restore after closing edit
+
+function openEditModal(id) {
+  const order = orders.find(o => o.id === id);
+  if (!order || order.status !== 'waiting') return;
+  editOrderId = id;
+  editCart = order.items.map(it => ({
+    categoryId: it.categoryId || '',
+    categoryName: it.categoryName || (itemName(it).replace(/\s*\(.*\)\s*/,'').replace(/\s*加云吞\s*/,'')),
+    fillings: it.fillings ? it.fillings.slice() : [],
+    addWonton: !!it.addWonton,
+    qty: it.qty,
+    notes: it.notes ? it.notes.slice() : []
+  }));
+  editCurrentItem = { category: null, fillings: [], qty: 1, notes: [], addWonton: false };
+  editPrevMode = currentMode;
+  currentMode = 'edit';
+
+  document.getElementById('edit-title').textContent = '改单 - ' + order.number + '号';
+  document.getElementById('waiter-view').classList.remove('active');
+  document.getElementById('kitchen-view').classList.remove('active');
+  document.getElementById('call-view').classList.remove('active');
+  document.getElementById('edit-modal').classList.remove('hidden');
+
+  // Build edit mini menu
+  document.getElementById('edit-cat-btns').innerHTML = MENU.categories.map(cat =>
+    '<div class="chip category" id="edit-chip-' + cat.id + '" data-cat="' + cat.id +
+    '" onclick="editSelectCategory(\'' + cat.id + '\')">' + cat.name + '</div>'
+  ).join('');
+  document.getElementById('edit-fill-btns').innerHTML = MENU.fillings.map(f =>
+    '<div class="chip" id="edit-chip-filling-' + f + '" data-filling="' + f +
+    '" onclick="editToggleFilling(\'' + f + '\')">' + f + '</div>'
+  ).join('');
+  document.getElementById('edit-note-btns').innerHTML = MENU.notes.map(n =>
+    '<div class="note-chip" id="edit-note-' + n + '" data-note="' + n +
+    '" onclick="editToggleNote(\'' + n + '\')">' + n + '</div>'
+  ).join('');
+  document.getElementById('edit-chip-wonton').addEventListener('click', editToggleWonton);
+  editResetForm();
+  renderEditItems();
+}
+
+function closeEditModal() {
+  editOrderId = null;
+  editCart = [];
+  currentMode = editPrevMode || 'kitchen';
+  document.getElementById('edit-modal').classList.add('hidden');
+  switchMode(currentMode);
+}
+
+function renderEditItems() {
+  const container = document.getElementById('edit-items');
+  if (!container) return;
+  if (editCart.length === 0) {
+    container.innerHTML = '<div class="edit-empty">（无菜色，请添加或取消）</div>';
+  } else {
+    container.innerHTML = editCart.map((it, i) => {
+      const name = it.qty + 'x ' + itemName(it) + itemNotesText(it);
+      return '<div class="edit-item-row"><span class="eir-name">' + escapeHtml(name) + '</span>' +
+        '<button class="btn-del" onclick="editRemoveFromCart(' + i + ')">✕</button></div>';
+    }).join('');
+  }
+}
+
+function editResetForm() {
+  editCurrentItem = { category: null, fillings: [], qty: 1, notes: [], addWonton: false };
+  document.querySelectorAll('#edit-cat-btns .chip').forEach(c => c.classList.remove('sel'));
+  document.querySelectorAll('#edit-fill-btns .chip').forEach(c => c.classList.remove('sel'));
+  document.querySelectorAll('#edit-note-btns .note-chip').forEach(c => c.classList.remove('sel'));
+  const wc = document.getElementById('edit-chip-wonton');
+  if (wc) { wc.classList.remove('sel'); wc.dataset.on = 'false'; }
+  document.getElementById('edit-fill-section').style.display = 'none';
+  document.getElementById('edit-wonton-section').style.display = 'none';
+  document.getElementById('edit-qty-val').textContent = '1';
+}
+
+function editSelectCategory(catId) {
+  const cat = MENU.categories.find(c => c.id === catId);
+  if (!cat) return;
+  editCurrentItem.category = cat;
+  editCurrentItem.fillings = [];
+  editCurrentItem.addWonton = false;
+
+  document.querySelectorAll('#edit-cat-btns .chip').forEach(c => c.classList.remove('sel'));
+  const chip = document.getElementById('edit-chip-' + cat.id);
+  if (chip) chip.classList.add('sel');
+
+  if (cat.hasFillings) {
+    document.getElementById('edit-fill-section').style.display = 'block';
+    document.getElementById('edit-wonton-section').style.display = 'none';
+    document.querySelectorAll('#edit-fill-btns .chip').forEach(c => c.classList.remove('sel'));
+    editCurrentItem.fillings = [];
+  } else if (cat.hasWontonOption) {
+    document.getElementById('edit-fill-section').style.display = 'none';
+    document.getElementById('edit-wonton-section').style.display = 'block';
+    const wc = document.getElementById('edit-chip-wonton');
+    wc.classList.remove('sel'); wc.dataset.on = 'false';
+    editCurrentItem.addWonton = false;
+  } else {
+    document.getElementById('edit-fill-section').style.display = 'none';
+    document.getElementById('edit-wonton-section').style.display = 'none';
+  }
+
+  editCurrentItem.qty = 1; editCurrentItem.notes = [];
+  document.getElementById('edit-qty-val').textContent = '1';
+  document.querySelectorAll('#edit-note-btns .note-chip').forEach(c => c.classList.remove('sel'));
+}
+
+function editToggleFilling(f) {
+  const idx = editCurrentItem.fillings.indexOf(f);
+  if (idx > -1) editCurrentItem.fillings.splice(idx, 1);
+  else editCurrentItem.fillings.push(f);
+  document.querySelectorAll('#edit-fill-btns .chip').forEach(c => {
+    c.classList.toggle('sel', editCurrentItem.fillings.includes(c.dataset.filling));
+  });
+}
+
+function editToggleWonton() {
+  editCurrentItem.addWonton = !editCurrentItem.addWonton;
+  const wc = document.getElementById('edit-chip-wonton');
+  wc.classList.toggle('sel', editCurrentItem.addWonton);
+  wc.dataset.on = editCurrentItem.addWonton ? 'true' : 'false';
+}
+
+function editChangeQty(d) {
+  editCurrentItem.qty = Math.max(1, editCurrentItem.qty + d);
+  document.getElementById('edit-qty-val').textContent = editCurrentItem.qty;
+}
+
+function editToggleNote(n) {
+  const idx = editCurrentItem.notes.indexOf(n);
+  if (idx > -1) editCurrentItem.notes.splice(idx, 1);
+  else editCurrentItem.notes.push(n);
+  document.querySelectorAll('#edit-note-btns .note-chip').forEach(c => {
+    c.classList.toggle('sel', editCurrentItem.notes.includes(c.dataset.note));
+  });
+}
+
+function editAddToCart() {
+  if (!editCurrentItem.category) return;
+  editCart.push({
+    categoryId: editCurrentItem.category.id,
+    categoryName: editCurrentItem.category.name,
+    fillings: editCurrentItem.fillings.slice(),
+    addWonton: editCurrentItem.addWonton,
+    qty: editCurrentItem.qty,
+    notes: editCurrentItem.notes.slice()
+  });
+  renderEditItems();
+  editResetForm();
+}
+
+function editRemoveFromCart(idx) {
+  editCart.splice(idx, 1);
+  renderEditItems();
+}
+
+async function saveEdit() {
+  if (!editOrderId) return;
+  if (editCart.length === 0) {
+    alert('订单不能为空，请至少保留一个菜色');
+    return;
+  }
+  const order = orders.find(o => o.id === editOrderId);
+  if (!order) return;
+
+  if (serverMode) {
+    try {
+      await fetch('/api/orders/' + editOrderId, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: editCart })
+      });
+    } catch(e) { alert('网络错误，请重试'); return; }
+  } else {
+    order.items = editCart;
+    saveOrdersLS(orders);
+    broadcastChange();
+  }
+  closeEditModal();
+  renderCurrentMode();
+}
+
+function renderKitchen() {
+  if (currentMode !== 'kitchen') return;
+  const waiting = orders.filter(o => o.status === 'waiting');
+  const done = orders.filter(o => o.status === 'done');
+
+  document.getElementById('kv-wait').textContent = waiting.length;
+  document.getElementById('kv-done-count').textContent = done.length;
+
+  const pendingEl = document.getElementById('kv-pending');
+  if (waiting.length === 0) {
+    pendingEl.innerHTML = '<div style="padding:60px 20px;text-align:center;color:var(--text3);font-size:16px;">暂无等待订单</div>';
+  } else {
+    pendingEl.innerHTML = waiting.map((order, i) => {
+      const mins = Math.floor((Date.now() - order.createdAt) / 60000);
+      const isUrgent = mins >= 5;
+      const isCurrent = i === 0;
+      const timeStr = formatAge(order.createdAt);
+      const itemsHtml = order.items.map(it =>
+        '<div class="oc-item"><span class="oc-item-qty">' + it.qty + 'x</span>' +
+        '<span class="oc-item-name">' + escapeHtml(itemName(it)) + '</span></div>' + itemNotesHtml(it)
+      ).join('');
+      const peopleAhead = i; // orders before this one
+      const estMin = peopleAhead * 3 + 3; // ~3 min per order ahead + 3 min for this one
+      const estStr = peopleAhead > 0 ? '（前' + peopleAhead + '单 · 约' + estMin + '分钟）' : '（约3分钟）';
+      return '<div class="order-card' + (isCurrent ? ' current' : '') + '">' +
+        '<div class="oc-header"><span class="oc-num">' + order.number + '</span>' +
+        '<span class="oc-time' + (isUrgent ? ' urgent' : '') + '">' + timeStr + (isUrgent ? ' ⚠' : '') + ' ' + estStr + '</span></div>' +
+        '<div class="oc-body">' +
+        '<div class="oc-items">' + itemsHtml + '</div>' +
+        '<button class="btn-done" onclick="markDone(\'' + order.id + '\')">完成出餐</button>' +
+        '<button class="btn-cancel" onclick="cancelOrder(\'' + order.id + '\')">取消</button>' +
+        '<button class="btn-edit-o" onclick="openEditModal(\'' + order.id + '\')" style="display:inline-block;margin-top:10px;margin-left:8px;padding:10px 24px;background:#fff;color:var(--primary);border:1px solid var(--primary);border-radius:8px;font-size:15px;font-weight:600;">改单</button>' +
+        '</div></div>';
+    }).join('');
+  }
+
+  const doneEl = document.getElementById('kv-done');
+  if (done.length === 0) {
+    doneEl.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text3);font-size:13px;">暂无</div>';
+  } else {
+    const recent = done.slice(-15).reverse();
+    doneEl.innerHTML = recent.map(order =>
+      '<div class="done-item"><span class="d-num">' + order.number + '</span>' +
+      '<span>' + order.items.map(it => it.qty + 'x ' + escapeHtml(itemName(it))).join(' · ') + '</span></div>'
+    ).join('');
+  }
+}
+
+async function markDone(id) {
+  if (serverMode) {
+    try {
+      await fetch('/api/orders/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'done' }) });
+    } catch(e) { alert('网络错误'); }
+  } else {
+    const order = orders.find(o => o.id === id && o.status === 'waiting');
+    if (!order) return;
+    order.status = 'done';
+    saveOrdersLS(orders);
+    broadcastChange();
+    renderCurrentMode();
+  }
+}
+
+async function cancelOrder(id) {
+  if (!confirm('确定取消 ' + (orders.find(o => o.id === id) || {}).number + ' 号订单？')) return;
+  if (serverMode) {
+    try {
+      await fetch('/api/orders/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'cancelled' }) });
+    } catch(e) { alert('网络错误'); }
+  } else {
+    const order = orders.find(o => o.id === id && o.status === 'waiting');
+    if (!order) return;
+    order.status = 'cancelled';
+    saveOrdersLS(orders);
+    broadcastChange();
+    renderCurrentMode();
+  }
+}
+
+function reAnnounce() {
+  const done = orders.filter(o => o.status === 'done');
+  const latest = done[done.length - 1];
+  if (latest) speak('请' + latest.number + '号取餐');
+  else alert('暂无已完成订单');
+}
+
+async function clearDone() {
+  if (!confirm('确定清除所有已完成和已取消订单？')) return;
+  if (serverMode) {
+    try { await fetch('/api/orders', { method: 'DELETE' }); } catch(e) {}
+  } else {
+    orders = orders.filter(o => o.status === 'waiting');
+    saveOrdersLS(orders);
+    broadcastChange();
+    renderCurrentMode();
+  }
+}
+
+// ==================== CALL LOGIC ====================
+function speak(text) {
+  try {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-CN'; u.rate = 0.9;
+    window.speechSynthesis.speak(u);
+  } catch(e) {}
+}
+
+let showCallNum = null; // specific number to show, or null = latest
+
+function renderCall() {
+  if (currentMode !== 'call') return;
+  const done = orders.filter(o => o.status === 'done');
+
+  const newDone = done.filter(o => !lastDoneIds.includes(o.id));
+  newDone.forEach(o => speak('请' + o.number + '号取餐'));
+  lastDoneIds = done.map(o => o.id);
+
+  const recent = done.slice().reverse();
+
+  // Determine which order to show
+  let displayOrder;
+  if (showCallNum) {
+    displayOrder = recent.find(o => o.number === showCallNum);
+    if (!displayOrder) { showCallNum = null; displayOrder = recent[0]; }
+  } else {
+    displayOrder = recent[0];
+  }
+
+  if (!displayOrder) {
+    document.getElementById('cv-num').textContent = '—';
+    document.getElementById('cv-dishes').innerHTML = '<div class="cv-empty">等待出餐…</div>';
+  } else {
+    document.getElementById('cv-num').textContent = displayOrder.number;
+    document.getElementById('cv-dishes').innerHTML = displayOrder.items.map(it =>
+      '<div class="cv-dish-item">' + it.qty + 'x ' + escapeHtml(itemName(it)) +
+      (it.notes && it.notes.length ? ' <span style="color:#fca5a5;font-size:18px;">[' + it.notes.join(',') + ']</span>' : '') +
+      '</div>'
+    ).join('');
+  }
+
+  // Recent numbers - clickable to switch
+  document.getElementById('cv-recent').innerHTML = recent.slice(0, 8).map((o, i) => {
+    const isCur = o.number === (displayOrder ? displayOrder.number : '');
+    return '<div class="cv-recent-item' + (isCur ? ' cur' : '') +
+      '" onclick="showCallNum=\'' + o.number + '\';renderCall();">' + o.number + '</div>';
+  }).join('');
+}
+
+// ==================== INIT ====================
+function init() {
+  currentMode = detectInitialMode();
+
+  // Build UI
+  document.getElementById('cat-btns').innerHTML = MENU.categories.map(cat =>
+    '<div class="chip category" id="chip-' + cat.id + '" data-cat="' + cat.id +
+    '" onclick="selectCategory(\'' + cat.id + '\')">' + cat.name + '</div>'
+  ).join('');
+  document.getElementById('fill-btns').innerHTML = MENU.fillings.map(f =>
+    '<div class="chip" data-filling="' + f + '" onclick="toggleFilling(\'' + f + '\')">' + f + '</div>'
+  ).join('');
+  document.getElementById('note-btns').innerHTML = MENU.notes.map(n =>
+    '<div class="note-chip" data-note="' + n + '" onclick="toggleNote(\'' + n + '\')">' + n + '</div>'
+  ).join('');
+  document.getElementById('chip-wonton').addEventListener('click', toggleWonton);
+
+  // Nav
+  document.querySelectorAll('#nav-bar .nav-btn').forEach(btn => {
+    btn.addEventListener('click', function() { switchMode(this.dataset.mode); });
+  });
+
+  // Connect to server
+  connectWS();
+
+  // Show printer setup button (Web Bluetooth needs user gesture)
+  showPrinterSetup();
+
+  // Initial render
+  switchMode(currentMode);
+
+  // Periodic refresh
+  setInterval(() => {
+    if (currentMode === 'kitchen') renderKitchen();
+  }, 15000);
+}
+
+document.addEventListener('DOMContentLoaded', init);
+init();
+</script>
+</body>
+</html>

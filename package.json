@@ -1,0 +1,12 @@
+{
+  "name": "rice-noodle-pos",
+  "version": "1.0.0",
+  "description": "肠粉叫号系统",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.0",
+    "ws": "^8.13.0"
+  }
+}
